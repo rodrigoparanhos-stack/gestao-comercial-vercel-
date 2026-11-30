@@ -1252,7 +1252,16 @@ export default async function handler(req, res) {
       { name: 'Vendas', real: vendasTotal, meta: metaVendas_ ?? null, proj: pm_(metaVendas_), live: true },
       { name: 'Ativados', real: ativTotal, meta: META_ATIVADOS, proj: pm_(META_ATIVADOS), live: true },
       { name: 'Receita M1 Vendido', real: vendidaTotal, meta: META_RECEITA_VENDIDO, proj: pm_(META_RECEITA_VENDIDO), money: true, live: true, noCrArrow: true, caption: 'Todas as vendas fechadas no mês' },
-      { name: 'Receita M1 Ativado', real: ativadoContratadoTotal, meta: metasMonth.length ? metaM1Sum : null, proj: metasMonth.length ? pm_(metaM1Sum) : null, money: true, live: true, caption: 'Valor contratado inteiro de quem já fez o 1º pagamento no Conta Azul' },
+      // Meta/Projetado deste card usam META_RECEITA_VENDIDO (não metaM1Sum, soma de
+      // closer_cockpit_metas por closer) a partir de novembro/2026 — Rodrigo identificou em
+      // 30/11 que a soma por closer (R$704.500, bloco "Players" da BP Tático) diverge do
+      // total oficial do funil (R$602.000, linha "Receita M1"/"$ Receita ... Ativada" do bloco
+      // geral da mesma aba Novembro) e confirmou que o correto é 602.000 — mesma base já usada
+      // pelo card "Receita M1 Vendido" acima, o que faz sentido (Vendido < Ativado não é lógico;
+      // ver nota de setembro no topo do arquivo). A tabela "Por Closer" continua somando
+      // metaM1Sum (704.500) na coluna Meta M1 — divergência conhecida da BP Tático, não deste
+      // card, então não mexe lá.
+      { name: 'Receita M1 Ativado', real: ativadoContratadoTotal, meta: META_RECEITA_VENDIDO, proj: pm_(META_RECEITA_VENDIDO), money: true, live: true, caption: 'Valor contratado inteiro de quem já fez o 1º pagamento no Conta Azul' },
       { name: 'Caixa', real: m1Total, meta: META_CAIXA, proj: pm_(META_CAIXA), money: true, live: true, noCrArrow: true, caption: 'Projeção de fluxo de caixa do mês (Receita M1 × % Pagamento M1 da BP Tático) — soma real do que entrou no Conta Azul, parcela por parcela' },
     ];
 
