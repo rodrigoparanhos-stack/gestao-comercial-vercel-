@@ -597,6 +597,12 @@ const CANAL_AQUISICAO_OVERRIDES = [
   // acquisition_channel="Indicação" real, caindo em Recovery pela regra "Outbound+SDR≠Davi".
   { nome: 'Luztol Indústria Química', canal: 'Indicação' },
   { nome: 'Aline Cauduro', canal: 'Indicação' },
+  // CAFE MONTANHAS DO BARAO LTDA (closer Pedro, fechada 30/11): caía em "Inbound (não
+  // classificado)" porque chegou sem SDR nem canal preenchidos na closer_cockpit_sales (board
+  // "onboarding" no CRM — fechou direto, sem passar pelo funil normal de SDR, então nem o
+  // cruzamento por nome de lead Inbound nem o fallback SDR_PRIMARY_CHANNEL tinham o que usar).
+  // Confirmado via consultar_ops_crm em 2026-12-01: acquisition_channel="Indicação".
+  { nome: 'Cafe Montanhas Do Barao', canal: 'Indicação' },
 ];
 // resolveCanalOverride: mesmo bug de substring colado já corrigido em resolveByName/
 // buildNameIndex (2026-11-11, caso Leadbroker) encontrado aqui também em 2026-11-12 — "iTeck"
