@@ -1759,10 +1759,10 @@ export default async function handler(req, res) {
       totals: {
         rr: rrTotal, rrMeta: metaRr_ ?? null, vendas: vendasTotal, vendida: vendidaTotal,
         ativ: ativTotal, ativMeta: metasMonth.length ? metaAtivSum : null, m1: m1Total, m1Meta: metasMonth.length ? metaM1Sum : null,
-        leads: leadsLive != null ? leadsLive : 237,
+        leads: leadsLive != null ? leadsLive : leadsFallbackTotal,
         leadsMetaSum: META_SDR ? Object.values(META_SDR.individual).reduce((a, v) => a + v, 0) : null,
         leadsMetaGeral: metaLeads_ ?? null,
-        rm: rmLive != null ? rmLive : 113, rrSdr: rrSdrTotal,
+        rm: rmLive != null ? rmLive : rmFallbackTotal, rrSdr: rrSdrTotal,
       },
       // Freshness: pra sinalizar na tela "atualizado ha X min" por fonte, em vez de
       // precisar notar um numero errado primeiro pra so entao a gente investigar quando
