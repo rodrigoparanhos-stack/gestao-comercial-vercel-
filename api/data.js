@@ -179,47 +179,48 @@ const METAS_BP_TATICO = {
     caixaPorCloser: { Herico: 14400, Pedro: 112000, Filipe: 155200, Rafael: 169200, Paulo: 112800 },
   },
   '2026-12': {
-    // BP Tático - 2026, aba "Dezembro" (lida direto da planilha em 2026-12-01). O bloco de cima
-    // (funil geral, metas por SDR) ESTÁ atualizado pra dezembro de verdade — números abaixo vêm
-    // de lá. O bloco de baixo "Players" por CLOSER (Hérico/Pedro/Filipe/Rafa/Paulo) está
-    // byte-a-byte IGUAL ao de novembro (mesmo R$704.500 de Receita M1, mesma Meta Caixa
-    // R$563.600) — claramente não foi atualizado ainda. Por isso vendas.porCloser,
-    // receitaCategoriaAtivado e caixaPorCloser ficam de fora (degradam pra "—"/0 na UI, ver
-    // buildCategoria/caixaPorCloser[name]||0/META_VENDAS.porCloser[name]||0 abaixo — nenhum
-    // quebra a página) até Rodrigo confirmar os números reais de dezembro por closer. Quando
-    // confirmar, preencher os 3 campos aqui E adicionar as linhas 2026-12 em closer_cockpit_metas
-    // (mesmo padrão de addCloserMetasNovembro2026_ no Closer OS).
-    sdr: { geral: { leads: 742, rm: 134, rr: 104 },
-      individual: { Davi:150, Lucas:150, Fausto:52, Vitor:200, Biazon:200 },
+    // BP Tático - 2026, aba "Dezembro". Rodrigo recadenciou a aba em 2026-12-01 ("cascatear o
+    // individual e Closer/Gestão Comercial melhor") — os números abaixo são a leitura pós-ajuste
+    // (2ª leitura do dia; a 1ª tinha Receita M1 329.000/Caixa 311.350/Ativados 24, já
+    // superados). Reler a aba sempre que Rodrigo disser que mexeu nela de novo.
+    // Troca de roster SDR: Biazon saiu, substituído por Leonardo no mesmo canal (Recovery/
+    // outbound) — confirmado por Rodrigo 2026-12-01. Falta o e-mail do Leonardo em SDR_EMAIL
+    // (ver nota em sdrNomes abaixo) — sem ele, a seção "Por SDR" não atribui leads/vendas vindos
+    // de closer_cockpit_sales a ele corretamente.
+    sdr: { geral: { leads: 735, rm: 130, rr: 101 },
+      individual: { Davi:100, Lucas:100, Fausto:45, Vitor:200, Leonardo:200 },
       recoveryLeadsMeta: 200, listaFriaLeadsMeta: 200 },
-    // vendas.geral = # WONs do bloco Total (29). porCloser fica {} de propósito (ver nota acima
-    // sobre o bloco Players de closer estar desatualizado) — nunca null, pra não acionar o
-    // banner "metas pendentes" (metasPendentes = metaMes.vendas == null) à toa: o BP Tático de
-    // dezembro EXISTE e está cadastrado no nível geral, só falta o corte por closer.
-    vendas: { geral: 29, porCloser: {} },
+    // vendas.geral = # WONs do bloco Total (28). porCloser confirmado por Rodrigo 2026-12-01 —
+    // linha "Vendas" do bloco Players por Closer (Total=27, soma individual=35 — divergência
+    // conhecida, não escondida, mesmo padrão dos meses anteriores).
+    vendas: { geral: 28, porCloser: { Herico: 0, Pedro: 6, Filipe: 10, Rafael: 12, Paulo: 7 } },
     // R.M/R.R por SDR = linhas "META R.M"/"Meta R.R 100%" do bloco Players SDR (Davi/Lucas/
-    // Fausto/Vitor/Biazon) — esse bloco SIM foi atualizado pra dezembro (valores diferentes de
-    // novembro: Fausto rm 33→29, Lucas rm 53→45, etc.).
+    // Fausto/Vitor/Leonardo).
     sdrRmRrVendas: {
-      Davi: { rm: 45, rr: 36, vendas: null }, Lucas: { rm: 45, rr: 36, vendas: null },
-      Fausto: { rm: 29, rr: 23, vendas: null }, Vitor: { rm: 18, rr: 14, vendas: null },
-      Biazon: { rm: 18, rr: 14, vendas: null },
+      Davi: { rm: 30, rr: 24, vendas: null }, Lucas: { rm: 30, rr: 24, vendas: null },
+      Fausto: { rm: 25, rr: 20, vendas: null }, Vitor: { rm: 18, rr: 14, vendas: null },
+      Leonardo: { rm: 11, rr: 8, vendas: null },
     },
     // Natal (25/12/2026 cai numa sexta-feira, dia útil).
     holidays: ['2026-12-25'],
     // Receita M1 total (linha "Receita M1", coluna Total do bloco de canais) = soma exata das
-    // 3 categorias de receitaCategoriaVendido abaixo (299.000+0+30.000=329.000).
-    receitaVendido: 329000,
-    // receitaCategoriaAtivado fica de fora (ver nota grande acima) — depende do bloco Players
-    // por closer, que está desatualizado pra dezembro.
-    // Decompõe receitaVendido (329.000) nas linhas "$ Receita Saber/Ter/Executar Ativada" do
+    // 3 categorias de receitaCategoriaVendido abaixo (283.000+0+30.000=313.000).
+    receitaVendido: 313000,
+    // Decompõe a meta de Receita M1 ATIVADO (soma de closer_cockpit_metas.meta_receita_m1,
+    // EXCLUINDO Paulo da soma — mesmo método de outubro/novembro — linhas SABER/MRR do bloco
+    // Players por Closer, coluna Total: 436.000−80.000(Paulo)=356.000 + 31.500−6.500(Paulo)=25.000
+    // = 381.000).
+    receitaCategoriaAtivado: { saber: 356000, ter: 0, executar: 25000 },
+    // Decompõe receitaVendido (313.000) nas linhas "$ Receita Saber/Ter/Executar Ativada" do
     // bloco de canais, coluna Total — mesmo método usado nos meses anteriores.
-    receitaCategoriaVendido: { saber: 299000, ter: 0, executar: 30000 },
+    receitaCategoriaVendido: { saber: 283000, ter: 0, executar: 30000 },
     // "# Ativações" do bloco de canais, coluna Total.
-    ativados: 24,
+    ativados: 23,
     // Meta de Caixa: linha "Caixa" do bloco de investimento/topo.
-    caixa: 311350,
-    // caixaPorCloser fica de fora (ver nota grande acima).
+    caixa: 300950,
+    // Meta de Caixa por closer — linha "META CAIXA" do bloco Players por Closer, confirmado por
+    // Rodrigo 2026-12-01.
+    caixaPorCloser: { Herico: 0, Pedro: 67200, Filipe: 112000, Rafael: 125600, Paulo: 69200 },
   },
 };
 // Metas vazias pra qualquer competência fora do mapa acima (selecionada via ?mes= antes de eu
@@ -1318,7 +1319,14 @@ export default async function handler(req, res) {
     // sdrLivePeople nunca tem a chave Tamara (o roster do SDR OS/n8n já não a inclui há tempo).
     // Rodrigo confirmou 2026-11-07: a partir de novembro ela sai de vez; meses anteriores (onde
     // ela teve volume real) continuam exatamente como estavam.
-    const sdrNomes = competencia >= '2026-11'
+    // Biazon sai do roster ativo a partir de dezembro/2026, substituído por Leonardo no mesmo
+    // canal (Recovery/outbound) — confirmado por Rodrigo 2026-12-01, mesmo padrão da saída da
+    // Tamara em novembro. ATENÇÃO: falta o e-mail do Leonardo em SDR_EMAIL (acima) — sem ele,
+    // leads/vendas do Leonardo vindos de closer_cockpit_sales (que guarda SDR por e-mail) não
+    // batem com EMAIL_SDR e caem como "Outros" em vez de serem atribuídos a ele.
+    const sdrNomes = competencia >= '2026-12'
+      ? ['Davi', 'Leonardo', 'Vitor', 'Lucas', 'Fausto']
+      : competencia >= '2026-11'
       ? ['Davi', 'Biazon', 'Vitor', 'Lucas', 'Fausto']
       : ['Davi', 'Tamara', 'Biazon', 'Vitor', 'Lucas', 'Fausto'];
     const sdrLeadsStatic = { Davi: 81, Tamara: 45, Biazon: 38, Vitor: 1, Lucas: 51, Fausto: 21 };
