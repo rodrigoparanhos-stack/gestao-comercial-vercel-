@@ -1276,6 +1276,29 @@ export default async function handler(req, res) {
     // mesmo padrao ja usado no resto do arquivo — nunca quebra a pagina por causa disso.
     const leadsLive = sdrOsLive && sdrOsLive.team && sdrOsLive.team.leads;
     const rmLive = sdrOsLive && sdrOsLive.team && sdrOsLive.team.rm;
+    // Roster do mês (precisa vir antes do fallback de Leads/R.M acima, não só da seção "Por
+    // SDR" lá embaixo) — ver comentário completo e histórico de trocas de roster junto à
+    // definição de `sdrs`. Fausto = Allison renomeado; Tamara saiu em novembro; Biazon saiu em
+    // dezembro (entrou Leonardo).
+    const sdrNomes = competencia >= '2026-12'
+      ? ['Davi', 'Leonardo', 'Vitor', 'Lucas', 'Fausto']
+      : competencia >= '2026-11'
+      ? ['Davi', 'Biazon', 'Vitor', 'Lucas', 'Fausto']
+      : ['Davi', 'Tamara', 'Biazon', 'Vitor', 'Lucas', 'Fausto'];
+    const sdrLeadsStatic = { Davi: 81, Tamara: 45, Biazon: 38, Vitor: 1, Lucas: 51, Fausto: 21 };
+    const sdrRmStatic = { Davi: 38, Tamara: 20, Biazon: 11, Vitor: 12, Lucas: 23, Fausto: 9 };
+    // Fallback de Leads/R.M total: soma do fallback estático SÓ do roster do mês corrente, não
+    // os literais fixos 237/113 de antes (que somavam os 6 nomes do roster de setembro/outubro).
+    // Bug achado por Rodrigo em 2026-12-01 (via dashboard de Aquisição: "Gestão Comercial
+    // inconsistente em leads (154/237)") quando o SDR OS caiu pra dezembro (n8n sem a
+    // competência ainda) e os dois fallbacks passaram a divergir: o total geral continuava
+    // somando Tamara+Biazon (que não estão mais no roster de dezembro) enquanto a soma por SDR
+    // (sdrs[].leads, usa sdrLeadsStatic só pelo roster atual) já os excluía — sdrLeadsStatic
+    // também não tem entrada pro Leonardo (SDR novo, substituiu o Biazon), então ele some como
+    // 0 nos dois lados, mas pelo menos os dois lados agora batem. Nunca é dado real de
+    // dezembro — só evita quebrar a reconciliação enquanto o SDR OS ao vivo está fora do ar.
+    const leadsFallbackTotal = sdrNomes.reduce((a, n) => a + (sdrLeadsStatic[n] || 0), 0);
+    const rmFallbackTotal = sdrNomes.reduce((a, n) => a + (sdrRmStatic[n] || 0), 0);
     // Valor contratado (receita_m1) só de quem ativou — distinto do "real" do card (m1Total,
     // que é o RECEBIDO no Conta Azul, regra confirmada com Rodrigo em 2026-09-17). Pedido por
     // Rodrigo em 2026-09-24: mostrar os dois lado a lado no card, pequeno, pra não confundir
@@ -1310,8 +1333,8 @@ export default async function handler(req, res) {
       // proj era um espelho do real (sempre "0% vs projetado", sem sinal nenhum) — corrigido
       // 2026-10-12 pra usar a mesma fórmula de pace das outras etapas (meta × dias úteis
       // decorridos/total), agora que a meta já desconta Recovery.
-      { name: 'Leads', real: leadsLive != null ? leadsLive : 237, meta: metaLeads_ ?? null, proj: pm_(metaLeads_), live: leadsLive != null },
-      { name: 'R.M', real: rmLive != null ? rmLive : 113, meta: metaRm_ ?? null, proj: pm_(metaRm_), live: rmLive != null },
+      { name: 'Leads', real: leadsLive != null ? leadsLive : leadsFallbackTotal, meta: metaLeads_ ?? null, proj: pm_(metaLeads_), live: leadsLive != null },
+      { name: 'R.M', real: rmLive != null ? rmLive : rmFallbackTotal, meta: metaRm_ ?? null, proj: pm_(metaRm_), live: rmLive != null },
       { name: 'R.R', real: rrTotal, meta: metaRr_ ?? null, proj: pm_(metaRr_), live: true, futureMeetings, showRate },
       { name: 'Vendas', real: vendasTotal, meta: metaVendas_ ?? null, proj: pm_(metaVendas_), live: true },
       { name: 'Ativados', real: ativTotal, meta: META_ATIVADOS, proj: pm_(META_ATIVADOS), live: true },
@@ -1344,13 +1367,8 @@ export default async function handler(req, res) {
     // Tamara em novembro. ATENÇÃO: falta o e-mail do Leonardo em SDR_EMAIL (acima) — sem ele,
     // leads/vendas do Leonardo vindos de closer_cockpit_sales (que guarda SDR por e-mail) não
     // batem com EMAIL_SDR e caem como "Outros" em vez de serem atribuídos a ele.
-    const sdrNomes = competencia >= '2026-12'
-      ? ['Davi', 'Leonardo', 'Vitor', 'Lucas', 'Fausto']
-      : competencia >= '2026-11'
-      ? ['Davi', 'Biazon', 'Vitor', 'Lucas', 'Fausto']
-      : ['Davi', 'Tamara', 'Biazon', 'Vitor', 'Lucas', 'Fausto'];
-    const sdrLeadsStatic = { Davi: 81, Tamara: 45, Biazon: 38, Vitor: 1, Lucas: 51, Fausto: 21 };
-    const sdrRmStatic = { Davi: 38, Tamara: 20, Biazon: 11, Vitor: 12, Lucas: 23, Fausto: 9 };
+    // (sdrNomes/sdrLeadsStatic/sdrRmStatic agora declarados mais acima, junto do fallback de
+    // Leads/R.M do card geral — precisam ser a mesma instância pros dois lados nunca divergirem.)
     const sdrLivePeople = sdrOsLive && sdrOsLive.people ? sdrOsLive.people : null;
     // Taxa de Show por SDR (pedido por Rodrigo em 2026-11-04): R.R ÷ (R.R + No-show), só
     // reuniões que já têm desfecho — mesma régua já usada no card geral de R.R (showRate
