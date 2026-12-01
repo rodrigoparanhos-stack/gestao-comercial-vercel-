@@ -486,13 +486,22 @@ function resolveByName(empresa, index) {
   const vals = [...new Set(hits.map(h => h[1]))];
   return vals.length === 1 ? vals[0] : null;
 }
-// Leads/R.M ao vivo por canal_aquisicao, só pra quem tem fonte Inbound (Blackbox/Leadbroker/Recovery).
+// Leads/R.M/R.R ao vivo por canal_aquisicao, só pra quem tem fonte Inbound (Blackbox/Leadbroker/
+// Recovery). R.R (dt_primeira_reuniao_realizada) foi adicionado em 2026-12-01: pedido do Rodrigo
+// sobre a taxa de show do Leadbroker mostrar 55% (21 R.R do closer_cockpit / 38 R.M da planilha de
+// leads) quando o CRM, com uma fonte só pros dois lados, dá 70,6% (24/34). O closer_cockpit (fonte
+// de rrByCanal5, usado pros outros canais) rastreia reunião por registro de call do Closer OS, que
+// não é o mesmo conjunto de linhas da planilha de leads — misturar R.M de uma fonte com R.R de
+// outra produzia uma taxa artificialmente baixa. Usando dt_primeira_reuniao_realizada (mesma
+// planilha do R.M) bate exatamente com o agregado oficial do CRM pra Leadbroker em novembro
+// (24 = 24, confirmado via consultar_leads_crm mode=summary) — ver uso em canal5()/canais abaixo.
 function leadsRmByCanal(rows, competencia) {
   const agg = {};
-  const touch = k => (agg[k] = agg[k] || { leads: 0, rm: 0 });
+  const touch = k => (agg[k] = agg[k] || { leads: 0, rm: 0, rr: 0 });
   rows.forEach(r => {
     if ((r.dt_cadastro_lead || '').startsWith(competencia)) touch(r.canal_aquisicao).leads++;
     if ((r.dt_primeira_reuniao_marcada || '').startsWith(competencia)) touch(r.canal_aquisicao).rm++;
+    if ((r.dt_primeira_reuniao_realizada || '').startsWith(competencia)) touch(r.canal_aquisicao).rr++;
   });
   return agg;
 }
@@ -1051,7 +1060,12 @@ export default async function handler(req, res) {
       rmOverrideDelta[override] = (rmOverrideDelta[override] || 0) + 1;
     });
     const canais = canal5Keys.map(k => {
-      const rr = rrByCanal5.filter(r => r.__canal5 === k).length;
+      // rrLeadbroker: mesma fonte do R.M do Leadbroker (planilha de leads, dt_primeira_reuniao_
+      // realizada por canal_aquisicao) — ver nota grande em leadsRmByCanal() acima sobre por que
+      // misturar com rrByCanal5 (fonte do closer_cockpit, conjunto de linhas diferente) dava
+      // taxa de show errada (55% em vez dos 70,6% reais de novembro/2026).
+      const rrLeadbroker = canalLeadsRmAgg['Leadbroker'] && canalLeadsRmAgg['Leadbroker'].rr;
+      const rr = (k === 'Leadbroker' && rrLeadbroker != null) ? rrLeadbroker : rrByCanal5.filter(r => r.__canal5 === k).length;
       const s = salesByCanal5.filter(r => r.__canal5 === k);
       const ativ = s.filter(r => isAtivado(r)).length;
       // Leadbroker é exceção à regra "preferir sempre o SDR OS" acima: o SDR OS conta Leads/R.M
