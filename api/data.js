@@ -6,7 +6,7 @@ const SHEET_ID = '10VATVqeOKP3KVHS5r_LNgNSBzy53MKO7kBJyjezZEeE';
 // Competencias que o dashboard sabe que existem (pro seletor de mes no front). Setembro fica
 // pra sempre como historico; outubro e o mes corrente a partir de 2026-10-02. Adicionar o
 // proximo mes aqui quando a virada acontecer de novo.
-const COMPETENCIAS_DISPONIVEIS = ['2026-09', '2026-10', '2026-11'];
+const COMPETENCIAS_DISPONIVEIS = ['2026-09', '2026-10', '2026-11', '2026-12'];
 function competenciaAtual_() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).slice(0, 7);
 }
@@ -177,6 +177,49 @@ const METAS_BP_TATICO = {
     // do bloco Players por Closer da BP Tático - Novembro. Paulo incluído (112.800) mesmo não
     // entrando na soma usada acima (450.800), igual ao resto dos metaPorCloser já expostos.
     caixaPorCloser: { Herico: 14400, Pedro: 112000, Filipe: 155200, Rafael: 169200, Paulo: 112800 },
+  },
+  '2026-12': {
+    // BP Tático - 2026, aba "Dezembro" (lida direto da planilha em 2026-12-01). O bloco de cima
+    // (funil geral, metas por SDR) ESTÁ atualizado pra dezembro de verdade — números abaixo vêm
+    // de lá. O bloco de baixo "Players" por CLOSER (Hérico/Pedro/Filipe/Rafa/Paulo) está
+    // byte-a-byte IGUAL ao de novembro (mesmo R$704.500 de Receita M1, mesma Meta Caixa
+    // R$563.600) — claramente não foi atualizado ainda. Por isso vendas.porCloser,
+    // receitaCategoriaAtivado e caixaPorCloser ficam de fora (degradam pra "—"/0 na UI, ver
+    // buildCategoria/caixaPorCloser[name]||0/META_VENDAS.porCloser[name]||0 abaixo — nenhum
+    // quebra a página) até Rodrigo confirmar os números reais de dezembro por closer. Quando
+    // confirmar, preencher os 3 campos aqui E adicionar as linhas 2026-12 em closer_cockpit_metas
+    // (mesmo padrão de addCloserMetasNovembro2026_ no Closer OS).
+    sdr: { geral: { leads: 742, rm: 134, rr: 104 },
+      individual: { Davi:150, Lucas:150, Fausto:52, Vitor:200, Biazon:200 },
+      recoveryLeadsMeta: 200, listaFriaLeadsMeta: 200 },
+    // vendas.geral = # WONs do bloco Total (29). porCloser fica {} de propósito (ver nota acima
+    // sobre o bloco Players de closer estar desatualizado) — nunca null, pra não acionar o
+    // banner "metas pendentes" (metasPendentes = metaMes.vendas == null) à toa: o BP Tático de
+    // dezembro EXISTE e está cadastrado no nível geral, só falta o corte por closer.
+    vendas: { geral: 29, porCloser: {} },
+    // R.M/R.R por SDR = linhas "META R.M"/"Meta R.R 100%" do bloco Players SDR (Davi/Lucas/
+    // Fausto/Vitor/Biazon) — esse bloco SIM foi atualizado pra dezembro (valores diferentes de
+    // novembro: Fausto rm 33→29, Lucas rm 53→45, etc.).
+    sdrRmRrVendas: {
+      Davi: { rm: 45, rr: 36, vendas: null }, Lucas: { rm: 45, rr: 36, vendas: null },
+      Fausto: { rm: 29, rr: 23, vendas: null }, Vitor: { rm: 18, rr: 14, vendas: null },
+      Biazon: { rm: 18, rr: 14, vendas: null },
+    },
+    // Natal (25/12/2026 cai numa sexta-feira, dia útil).
+    holidays: ['2026-12-25'],
+    // Receita M1 total (linha "Receita M1", coluna Total do bloco de canais) = soma exata das
+    // 3 categorias de receitaCategoriaVendido abaixo (299.000+0+30.000=329.000).
+    receitaVendido: 329000,
+    // receitaCategoriaAtivado fica de fora (ver nota grande acima) — depende do bloco Players
+    // por closer, que está desatualizado pra dezembro.
+    // Decompõe receitaVendido (329.000) nas linhas "$ Receita Saber/Ter/Executar Ativada" do
+    // bloco de canais, coluna Total — mesmo método usado nos meses anteriores.
+    receitaCategoriaVendido: { saber: 299000, ter: 0, executar: 30000 },
+    // "# Ativações" do bloco de canais, coluna Total.
+    ativados: 24,
+    // Meta de Caixa: linha "Caixa" do bloco de investimento/topo.
+    caixa: 311350,
+    // caixaPorCloser fica de fora (ver nota grande acima).
   },
 };
 // Metas vazias pra qualquer competência fora do mapa acima (selecionada via ?mes= antes de eu
