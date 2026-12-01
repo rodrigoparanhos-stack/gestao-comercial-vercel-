@@ -269,6 +269,7 @@
   table.pltable tr:hover td{background:var(--surface-soft);}
   table.pltable td.plempresa{font-weight:700; color:var(--ink); font-family:"IBM Plex Sans",sans-serif; white-space:normal; min-width:180px;}
   table.pltable td.pldate, table.pltable td.plname{font-family:ui-monospace,monospace;}
+  table.pltable td.plnum{font-family:ui-monospace,monospace; text-align:right; font-variant-numeric:tabular-nums;}
   .plfilterbtn{font:inherit; font-size:10px; border:none; background:none; color:var(--muted); cursor:pointer; padding:1px 3px; border-radius:4px; vertical-align:middle;}
   .plfilterbtn:hover{background:var(--surface-muted); color:var(--ink-soft);}
   .plfilterbtn.active{color:#fff; background:var(--brand-red);}
@@ -500,17 +501,171 @@ function vendaStatusLabel(r){
   return 'Não';
 }
 
+// ---------- Vendas do mês — mesmo filtro estilo Excel por coluna da Planilha (seção 07) ----------
+var vdRows = [];
+var vdColumnFilters = {};
+var vdSort = { key:'empresa', dir:'asc' };
+var vdOpenPopover = null;
+var VD_STATUS_PILL = { 'Ativado':'pl-ok', 'Andamento':'pl-warn', 'Não':'pl-muted', 'CHURN M0':'pl-bad' };
+var VD_COLUMNS = [
+  { key:'empresa', label:'Empresa', cls:'plempresa' },
+  { key:'closer', label:'Closer', cls:'plname' },
+  { key:'forma', label:'Forma de Pagamento', cls:'plname' },
+  { key:'status', label:'Pagou ou não', render:function(r){ return plPill(VD_STATUS_PILL[r.status], r.status||'—'); } },
+  { key:'valor', label:'Valor (M1)', cls:'plnum', money:true, render:function(r){ return money(r.valor); } },
+  { key:'recebido', label:'Caixa recebido', cls:'plnum', money:true, render:function(r){ return money(r.recebido); } },
+];
+function vdCompareValues(col, a, b){
+  if(col.money) return (a[col.key]||0) - (b[col.key]||0);
+  var va = plValueLabel(col, a[col.key]||''), vb = plValueLabel(col, b[col.key]||'');
+  return String(va).localeCompare(String(vb), 'pt-BR', { numeric:true });
+}
+function vdRowPassesFilters(r, exceptKey){
+  return VD_COLUMNS.every(function(col){
+    if(col.key===exceptKey) return true;
+    var set = vdColumnFilters[col.key];
+    return !set || set.has(r[col.key] || '—');
+  });
+}
+function vdClosePopover(){
+  if(vdOpenPopover && vdOpenPopover.el && vdOpenPopover.el.parentNode) vdOpenPopover.el.parentNode.removeChild(vdOpenPopover.el);
+  vdOpenPopover = null;
+  document.removeEventListener('mousedown', vdOutsideHandler, true);
+  document.removeEventListener('keydown', vdEscHandler, true);
+}
+function vdOutsideHandler(e){ if(vdOpenPopover && !vdOpenPopover.el.contains(e.target)) vdClosePopover(); }
+function vdEscHandler(e){ if(e.key==='Escape') vdClosePopover(); }
+function vdOpenPopoverFor(col, btn){
+  if(vdOpenPopover && vdOpenPopover.key===col.key){ vdClosePopover(); return; }
+  vdClosePopover();
+  var base = vdRows.filter(function(r){ return vdRowPassesFilters(r, col.key); });
+  var counts = {};
+  base.forEach(function(r){ var v = r[col.key] || '—'; counts[v] = (counts[v]||0)+1; });
+  var values = Object.keys(counts).sort(function(a,b){ return plValueLabel(col,a).localeCompare(plValueLabel(col,b),'pt-BR'); });
+  var current = vdColumnFilters[col.key];
+  var checked = {};
+  values.forEach(function(v){ checked[v] = current ? current.has(v) : true; });
+
+  var pop = document.createElement('div');
+  pop.className = 'plpop';
+  pop.innerHTML =
+    '<div class="plpop-sort">'+
+      '<button type="button" data-dir="asc"'+(vdSort.key===col.key && vdSort.dir==='asc'?' class="active"':'')+'>↑ Menor → Maior</button>'+
+      '<button type="button" data-dir="desc"'+(vdSort.key===col.key && vdSort.dir==='desc'?' class="active"':'')+'>↓ Maior → Menor</button>'+
+    '</div>'+
+    '<input type="text" class="plpop-search" placeholder="Buscar…">'+
+    '<div class="plpop-actions"><button type="button" data-act="all">Selecionar tudo</button><button type="button" data-act="none">Limpar</button></div>'+
+    '<div class="plpop-list"></div>'+
+    '<div class="plpop-foot"><button type="button" class="plpop-cancel">Cancelar</button><button type="button" class="plpop-ok">OK</button></div>';
+  document.body.appendChild(pop);
+  pop.querySelectorAll('.plpop-sort button').forEach(function(sbtn){
+    sbtn.addEventListener('click', function(){
+      vdSort = { key: col.key, dir: sbtn.getAttribute('data-dir') };
+      pop.querySelectorAll('.plpop-sort button').forEach(function(b){ b.classList.toggle('active', b===sbtn); });
+      drawVdTable();
+    });
+  });
+
+  function renderList(filterText){
+    var list = pop.querySelector('.plpop-list');
+    var ft = (filterText||'').toLowerCase();
+    var vis = values.filter(function(v){ return plValueLabel(col,v).toLowerCase().indexOf(ft)!==-1; });
+    list.innerHTML = vis.length ? vis.map(function(v){
+      var safe = v.replace(/"/g,'&quot;');
+      return '<label class="plpop-item"><input type="checkbox" value="'+safe+'"'+(checked[v]?' checked':'')+'><span>'+plValueLabel(col,v)+'</span><i>'+counts[v]+'</i></label>';
+    }).join('') : '<div class="plpop-empty">Nada encontrado</div>';
+    list.querySelectorAll('input[type=checkbox]').forEach(function(cb){
+      cb.addEventListener('change', function(){ checked[cb.value] = cb.checked; });
+    });
+  }
+  renderList('');
+  pop.querySelector('.plpop-search').addEventListener('input', function(e){ renderList(e.target.value); });
+  pop.querySelector('[data-act="all"]').addEventListener('click', function(){ values.forEach(function(v){ checked[v]=true; }); renderList(pop.querySelector('.plpop-search').value); });
+  pop.querySelector('[data-act="none"]').addEventListener('click', function(){ values.forEach(function(v){ checked[v]=false; }); renderList(pop.querySelector('.plpop-search').value); });
+  pop.querySelector('.plpop-cancel').addEventListener('click', vdClosePopover);
+  pop.querySelector('.plpop-ok').addEventListener('click', function(){
+    var selected = values.filter(function(v){ return checked[v]; });
+    vdColumnFilters[col.key] = selected.length === values.length ? null : new Set(selected);
+    vdClosePopover();
+    drawVdTable();
+  });
+
+  var r = btn.getBoundingClientRect();
+  pop.style.top = (r.bottom+4)+'px';
+  pop.style.left = r.left+'px';
+  requestAnimationFrame(function(){
+    var pw = pop.offsetWidth, ph = pop.offsetHeight;
+    if(r.left+pw > window.innerWidth-8) pop.style.left = Math.max(8, window.innerWidth-pw-8)+'px';
+    if(r.bottom+4+ph > window.innerHeight-8) pop.style.top = Math.max(8, r.top-ph-4)+'px';
+  });
+  vdOpenPopover = { key: col.key, el: pop };
+  setTimeout(function(){
+    document.addEventListener('mousedown', vdOutsideHandler, true);
+    document.addEventListener('keydown', vdEscHandler, true);
+    var search = pop.querySelector('.plpop-search');
+    if(search) search.focus();
+  }, 0);
+}
+function buildVdHeader(){
+  var table = document.getElementById('vdTable');
+  if(!table) return;
+  table.innerHTML = '<thead><tr>'+VD_COLUMNS.map(function(col){
+    return '<th>'+col.label+'<span class="plsortind" data-col="'+col.key+'"></span> <button type="button" class="plfilterbtn" data-col="'+col.key+'">▾</button></th>';
+  }).join('')+'</tr></thead><tbody></tbody>';
+  table.querySelectorAll('.plfilterbtn').forEach(function(btn){
+    btn.addEventListener('click', function(e){
+      e.stopPropagation();
+      var col = VD_COLUMNS.filter(function(c){ return c.key===btn.getAttribute('data-col'); })[0];
+      vdOpenPopoverFor(col, btn);
+    });
+  });
+}
+function drawVdTable(){
+  var table = document.getElementById('vdTable');
+  var empty = document.getElementById('vdEmpty');
+  if(!table) return;
+  table.querySelectorAll('.plfilterbtn').forEach(function(btn){
+    btn.classList.toggle('active', !!vdColumnFilters[btn.getAttribute('data-col')]);
+  });
+  table.querySelectorAll('.plsortind').forEach(function(el){
+    var k = el.getAttribute('data-col');
+    el.textContent = vdSort.key===k ? (vdSort.dir==='asc' ? ' ↑' : ' ↓') : '';
+  });
+  var sortCol = VD_COLUMNS.filter(function(c){ return c.key===vdSort.key; })[0] || VD_COLUMNS[0];
+  var rows = vdRows.filter(function(r){ return vdRowPassesFilters(r, null); })
+    .sort(function(a,b){ var cmp = vdCompareValues(sortCol, a, b); return vdSort.dir==='asc' ? cmp : -cmp; });
+  var tbody = table.querySelector('tbody');
+  var box = document.getElementById('vdFilters');
+  if(box) box.innerHTML = '<span class="plcount">'+rows.length+' de '+vdRows.length+' vendas</span>'+
+    (Object.keys(vdColumnFilters).some(function(k){ return vdColumnFilters[k]; }) ? '<button class="plclear" id="vd_clear" type="button">Limpar filtros</button>' : '');
+  if(box && box.querySelector('#vd_clear')) box.querySelector('#vd_clear').addEventListener('click', function(){ vdColumnFilters = {}; drawVdTable(); });
+  if(!tbody) return;
+  if(!rows.length){
+    tbody.innerHTML = '';
+    if(empty) empty.hidden = false;
+    return;
+  }
+  if(empty) empty.hidden = true;
+  tbody.innerHTML = rows.map(function(r){
+    return '<tr>'+VD_COLUMNS.map(function(col){
+      return '<td class="'+(col.cls||'')+'">'+(col.render ? col.render(r) : (r[col.key]||'—'))+'</td>';
+    }).join('')+'</tr>';
+  }).join('');
+}
 function renderVendasTable(){
   var box = document.getElementById('vendasTable');
   var sales = (CURRENT.rawSales||[]).slice().sort(function(a,b){ return dateKey(a.data) < dateKey(b.data) ? 1 : -1; });
-  var rows = sales.map(function(r){
-    var statusCell = r.churnM0
-      ? '<span style="color:#D7263D;font-weight:700">'+vendaStatusLabel(r)+'</span>'
-      : vendaStatusLabel(r);
-    return '<tr><td>'+(r.empresa||'—')+'</td><td>'+(r.closer||'—')+'</td><td>'+(r.forma||'—')+'</td><td>'+statusCell+'</td><td>'+money(r.valor)+'</td><td>'+money(r.recebido)+'</td></tr>';
-  }).join('');
-  box.innerHTML = '<div class="dd-head"><b>Vendas do mês ('+sales.length+')</b><button class="dd-close" data-close="vendas">fechar ✕</button></div>'+
-    '<table><tr><th>Empresa</th><th>Closer</th><th>Forma de Pagamento</th><th>Pagou ou não</th><th>Valor (M1)</th><th>Caixa recebido</th></tr>'+rows+'</table>';
+  vdRows = sales.map(function(r){
+    return { empresa:r.empresa||'—', closer:r.closer||'—', forma:r.forma||'—', status: vendaStatusLabel(r), valor: r.valor||0, recebido: r.recebido||0 };
+  });
+  vdColumnFilters = {};
+  vdSort = { key:'empresa', dir:'asc' };
+  box.innerHTML = '<div class="dd-head"><b>Vendas do mês ('+vdRows.length+')</b><button class="dd-close" data-close="vendas">fechar ✕</button></div>'+
+    '<div class="plfilters" id="vdFilters"></div>'+
+    '<div class="pltable-wrap"><table class="pltable" id="vdTable"></table></div>'+
+    '<div class="plempty" id="vdEmpty" hidden>Nenhuma venda bate com esse filtro.</div>';
+  buildVdHeader();
+  drawVdTable();
 }
 
 function renderLeadsTable(){
@@ -532,11 +687,12 @@ function toggleListPanel(kind){
   var otherId = kind==='leads'? 'vendasTable' : 'leadsTable';
   var box = document.getElementById(boxId);
   var other = document.getElementById(otherId);
+  vdClosePopover();
   other.classList.remove('open'); other.innerHTML = '';
   if(box.classList.contains('open')){ box.classList.remove('open'); box.innerHTML=''; return; }
   if(kind==='leads') renderLeadsTable(); else renderVendasTable();
   box.classList.add('open');
-  box.querySelectorAll('[data-close]').forEach(function(btn){ btn.addEventListener('click', function(){ box.classList.remove('open'); box.innerHTML=''; }); });
+  box.querySelectorAll('[data-close]').forEach(function(btn){ btn.addEventListener('click', function(){ vdClosePopover(); box.classList.remove('open'); box.innerHTML=''; }); });
 }
 
 function renderChartStat(seriesMap, key){
