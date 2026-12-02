@@ -708,9 +708,20 @@ function isChurnM0(empresa) {
 // valorPagoEfetivo) — assim que o Conta Azul sincronizar de verdade, o override para de somar
 // sozinho e não há risco de contar em dobro. Mesmo padrão de matching por token do
 // CHURN_M0_OVERRIDES, pra nunca bater por substring colada.
+// 2026-12-02: HM7 Corretora (R$15.174), IBOR transporte (R$38.392,37) e Café Montanhas do Barão
+// (R$15.174) vieram como status_ativacao=SEM_MATCH no snapshot do Closer OS (matching CRM↔Conta
+// Azul não achou o lançamento) — mas Rodrigo confirmou via print do Conta Azul que as três JÁ
+// ESTÃO RECEBIDAS (HM7 e IBOR pagas em 30/11, Café Montanhas em 01/12). Bug de matching upstream
+// (nome fantasia vs razão social no CRM/Conta Azul), não falta de pagamento real — ver nota em
+// ../../context (feedback_crm_ca_matching_e_entrada). Corrigir a causa raiz no snapshot do n8n
+// quando o MCP n8n-v4-mcp voltar a autenticar; por ora, override manual evita subcontar
+// Ativados/Caixa desses 3 closers em novembro.
 const ATIVACAO_MANUAL_OVERRIDES = [
   { nome: 'Leoni Alimentos', valor: 39340 },
   { nome: 'Caprese Pizza & Pasta', valor: 12364 },
+  { nome: 'HM7 Corretora', valor: 15174 },
+  { nome: 'IBOR transporte', valor: 38392.37 },
+  { nome: 'Café Montanhas do Barão', valor: 15174 },
 ];
 function manualAtivacaoOverride(empresa) {
   const queryTokens = normNameTokens(empresa);
