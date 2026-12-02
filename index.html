@@ -1276,6 +1276,12 @@ function checkFreshness(data){
   var banner = document.getElementById('staleBanner');
   var f = data && data.freshness;
   if(!f){ banner.style.display='none'; return; }
+  // Os dois fluxos só regravam o snapshot do mês CORRENTE — um mês fechado fica com
+  // generatedAt congelado na última virada de mês pra sempre, de propósito (não é staleness).
+  // Só faz sentido alertar quando a competência vista é o mês atual.
+  var nowDate = new Date();
+  var currentComp = nowDate.getFullYear()+'-'+String(nowDate.getMonth()+1).padStart(2,'0');
+  if(data.competencia !== currentComp){ banner.style.display='none'; return; }
   var now = Date.now();
   var THRESHOLD_MIN = 90;
   var sources = [
