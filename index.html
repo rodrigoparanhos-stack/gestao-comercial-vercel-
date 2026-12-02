@@ -319,6 +319,7 @@
   <p class="label">SDR OS + Closer OS · Fonte única CRM + Conta Azul</p>
   <h1 id="heroTitle">Carregando…</h1>
   <p class="sub">Meta do BP Tático · Projetado = leads já recebidos projetados pelas taxas de conversão planejadas (mesma lógica do SDR OS) · Real = CRM e Conta Azul ao vivo.</p>
+  <div id="staleBanner" class="errmsg" style="display:none; margin-top:14px;"></div>
 </div>
 
 <div id="app">
@@ -1265,9 +1266,43 @@ function renderPipeline(rows){
   drawPlTable();
 }
 
+// checkFreshness: alerta visível quando SDR OS ou Closer OS pararam de sincronizar. Os dois
+// deveriam atualizar a cada 15min (ver nota do campo freshness) — se o snapshot ao vivo ficar
+// muito mais velho que isso, é sinal de workflow do n8n travado/caído, não de dado correto
+// "sem novidade". Incidente real em 2026-12-02: os dois ficaram ~39h parados sem nenhum aviso
+// na tela, e só foi descoberto porque vendas confirmadas como pagas continuavam aparecendo como
+// "em aberto". Limite de 90min dá folga pra variação normal do cron sem disparar alarme falso.
+function checkFreshness(data){
+  var banner = document.getElementById('staleBanner');
+  var f = data && data.freshness;
+  if(!f){ banner.style.display='none'; return; }
+  var now = Date.now();
+  var THRESHOLD_MIN = 90;
+  var sources = [
+    { label:'SDR OS', iso:f.sdrOs },
+    { label:'Closer OS', iso:f.closerOs },
+  ];
+  var stale = [];
+  sources.forEach(function(s){
+    if(!s.iso) return;
+    var ageMin = Math.round((now - new Date(s.iso).getTime())/60000);
+    if(ageMin > THRESHOLD_MIN) stale.push({ label:s.label, ageMin:ageMin });
+  });
+  if(!stale.length){ banner.style.display='none'; return; }
+  var parts = stale.map(function(s){
+    var h = Math.floor(s.ageMin/60), m = s.ageMin%60;
+    var ageTxt = h>0 ? (h+'h'+(m?m+'min':'')) : (m+'min');
+    return s.label+' há '+ageTxt;
+  });
+  banner.innerHTML = '⚠ Dados desatualizados — snapshot parado: '+parts.join(' · ')+
+    ' (esperado a cada 15min). Números de Ativado/Caixa/R.R podem não refletir pagamentos e reuniões recentes. Verifique a execução do workflow no n8n antes de confiar nesses números.';
+  banner.style.display = 'block';
+}
+
 function renderAll(data){
   CURRENT = data;
   PACE = (data.pace && data.pace.duTotal)? data.pace.du/data.pace.duTotal : 0;
+  checkFreshness(data);
   document.getElementById('heroTitle').textContent = monthLabel(data.competencia);
   document.getElementById('corteLabel').textContent = 'Dia útil '+data.pace.du+' de '+data.pace.duTotal;
   var seriesMap = buildSeriesMap(data);

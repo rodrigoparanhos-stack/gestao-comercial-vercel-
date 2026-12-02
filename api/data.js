@@ -676,6 +676,9 @@ const CHURN_M0_OVERRIDES = [
   // Alupi: venda fechada (Rafael, Saber R$14.050, 12x) mas as 12 parcelas vieram PERDIDO no
   // Conta Azul (nunca recebeu nada, valor_pago_conta_azul=0) — pedido por Rodrigo 2026-11-27.
   { nome: 'Alupi' },
+  // Santos Agri Global: venda fechada (Paulo, Saber R$12.364, 12x) mas as parcelas vieram
+  // ATRASADO no Conta Azul — pedido por Rodrigo 2026-12-02.
+  { nome: 'Santos Agri Global' },
 ];
 const CHURN_M0_TOKENS = CHURN_M0_OVERRIDES
   .map(o => normNameTokens(o.nome))
