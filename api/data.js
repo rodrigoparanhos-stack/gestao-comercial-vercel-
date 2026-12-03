@@ -921,7 +921,36 @@ export default async function handler(req, res) {
         return tokens.every(t => qSet.has(t)) || queryTokens.every(t => cSet.has(t));
       }) || null;
     }
-    const salesMonthRaw_ = sales.filter(r => r.competencia === competencia
+    // numToPtBrStr: o snapshot do Closer OS já chega com saber/ter/executar/receita_m1/tcv/
+    // valor_pago_conta_azul como number nativo do JS (ex.: 17137.2), mas todo o resto deste
+    // arquivo chama toNum() nesses campos esperando a STRING pt-BR que a planilha sempre
+    // escreveu (vírgula decimal, sem separador de milhar) — toNum() numa string de number nativo
+    // stringificado direto ("17137.2") trataria o "." como separador de milhar e devolveria
+    // 171372. Mesmo cuidado que numRaw()/snapshotSalesById já tratam em outro ponto do arquivo;
+    // aqui é necessário pra migrar salesMonth pro snapshot sem reescrever every toNum() call.
+    function numToPtBrStr(n) { return String(n == null ? 0 : n).replace('.', ','); }
+    // salesMonth agora prefere o snapshot ao vivo do Closer OS (closerSnapshot.sales, já com as
+    // exclusões de EXCLUDED_DEAL_IDS aplicadas lá em cima via applyDealExclusions_) em vez da
+    // planilha closer_cockpit_sales — essa planilha parou de receber linha nova de verdade depois
+    // da migração do Closer OS pro workflow BQ v3 (27/10/2026): pra novembro ela ainda bate (a
+    // maioria das vendas sincronizou antes de secar), mas pra dezembro em diante uma venda nova
+    // simplesmente não aparecia em Vendas/Ativados/Caixa até alguém notar manualmente (caso real:
+    // "Pressão Total Home Center", vendida 02/12, sumiu até esse fix — 2026-12-03). R.R já usava
+    // o snapshot (byCloserSnapshot) desde antes; isso fecha a lacuna que faltava. Fallback pra
+    // planilha só se o snapshot não vier nem com campo sales (queda total do n8n).
+    const salesMonthFromSnapshot_ = (closerSnapshot && Array.isArray(closerSnapshot.sales))
+      ? closerSnapshot.sales
+        .filter(r => r.competencia === competencia
+          && !EXCLUDED_SALE_EMAILS.has(String(r.closer || '').toLowerCase())
+          && !EXCLUDED_SALE_EMAILS.has(String(r.sdr || '').toLowerCase()))
+        .map(r => ({
+          ...r,
+          saber: numToPtBrStr(r.saber), ter: numToPtBrStr(r.ter), executar: numToPtBrStr(r.executar),
+          receita_m1: numToPtBrStr(r.receita_m1), tcv: numToPtBrStr(r.tcv),
+          valor_pago_conta_azul: numToPtBrStr(r.valor_pago_conta_azul),
+        }))
+      : null;
+    const salesMonthRaw_ = salesMonthFromSnapshot_ || sales.filter(r => r.competencia === competencia
       && !EXCLUDED_SALE_EMAILS.has(String(r.closer || '').toLowerCase())
       && !EXCLUDED_SALE_EMAILS.has(String(r.sdr || '').toLowerCase())
       && !EXCLUDED_DEAL_IDS.has(String(r.sale_id || '')));
