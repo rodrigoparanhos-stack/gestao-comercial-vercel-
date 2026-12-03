@@ -1393,6 +1393,19 @@ export default async function handler(req, res) {
     // (sdrNomes/sdrLeadsStatic/sdrRmStatic agora declarados mais acima, junto do fallback de
     // Leads/R.M do card geral — precisam ser a mesma instância pros dois lados nunca divergirem.)
     const sdrLivePeople = sdrOsLive && sdrOsLive.people ? sdrOsLive.people : null;
+    // SDR_RR_MANUAL_OVERRIDES: o SDR OS está contando R.R real a menos — confirmado comparando
+    // direto no CRM (bigquery-crm, by_sdr/sal) em 2026-12-03, a pedido do Rodrigo depois dele
+    // notar o Davi (tinha a informação de 41, o painel mostrava 38). O corte está dentro da
+    // própria contagem do canal Blackbox de cada SDR (não é canal fora de lista nem dedup óbvio) —
+    // causa raiz ainda não localizada no workflow do n8n, mandado pra quem mantém ele investigar
+    // usando o Davi como caso de teste. `outrosRR` cobre Alleson Santos (fora do roster fixo, 3
+    // R.R reais que hoje não entram nem no indivíduo nem em "Outros" nem no total do time).
+    // Escopado por competência — só vale pra novembro/2026, nunca aplicar a outro mês sem
+    // reconferir no CRM primeiro. Remover assim que o SDR OS corrigir sozinho e bater com esses
+    // números de novo.
+    const SDR_RR_MANUAL_OVERRIDES = {
+      '2026-11': { valores: { Davi: 41, Fausto: 37, Lucas: 31, Vitor: 15, Biazon: 2 }, outrosRR: 3 },
+    };
     // Taxa de Show por SDR (pedido por Rodrigo em 2026-11-04): R.R ÷ (R.R + No-show), só
     // reuniões que já têm desfecho — mesma régua já usada no card geral de R.R (showRate
     // acima, via sdrOsMeetings). Antes o único sinal de conversão no card do SDR era o badge
@@ -1422,8 +1435,10 @@ export default async function handler(req, res) {
       const meta = META_SDR_RM_RR_VENDAS[nome] || {};
       const sr = showRateFor(nome);
       if (live) {
+        const rrOverride = ((SDR_RR_MANUAL_OVERRIDES[competencia] || {}).valores || {})[nome];
+        const rr = rrOverride != null ? rrOverride : live.rr;
         return { nome, leads: live.leads, leadsMeta: (META_SDR && META_SDR.individual[nome]) || 0,
-          rm: live.rm, rmMeta: live.rmMeta || meta.rm || 0, rr: live.rr, rrMeta: live.rrMeta || meta.rr || 0,
+          rm: live.rm, rmMeta: live.rmMeta || meta.rm || 0, rr, rrMeta: live.rrMeta || meta.rr || 0,
           vendas: live.sales, vendida, vendasMeta: live.salesMeta || meta.vendas || 0,
           noShow: sr.noShow, showRate: sr.showRate };
       }
@@ -1457,7 +1472,8 @@ export default async function handler(req, res) {
     const sdrEmails = Object.values(SDR_EMAIL);
     const outrosSdrRR = rrMonth.filter(r => !sdrNomes.includes(r.sdr));
     const outrosSdrSales = salesMonth.filter(r => !sdrEmails.includes(r.sdr));
-    const outrosRRCount = liveOutros ? liveOutros.rr : outrosSdrRR.length;
+    const outrosRRCount = (liveOutros ? liveOutros.rr : outrosSdrRR.length) +
+      ((SDR_RR_MANUAL_OVERRIDES[competencia] || {}).outrosRR || 0);
     const outrosSalesCount = liveOutros ? liveOutros.sales : outrosSdrSales.length;
     // Taxa de Show de "Outros": soma de todo `player` de sdrOsMeetings fora do roster fixo
     // (mesmo critério de "fora do roster" já usado pra RR/vendas acima).

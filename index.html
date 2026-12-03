@@ -499,6 +499,11 @@ function vendaStatusLabel(r){
   if(r.churnM0) return 'CHURN M0';
   if(r.ativado) return 'Ativado';
   if(r.statusAtivacao==='EM_ABERTO') return 'Andamento';
+  // SEM_MATCH = o Conta Azul não achou NENHUM lançamento pra essa venda (matching por CNPJ
+  // falhou) — diferente de "Não" (confirmado que não pagou). É "não sei", não "não pagou".
+  // Antes caía junto com "Não" e lia como confirmado; separado em 2026-12-03 depois de 3 casos
+  // (HM7, IBOR, Café Montanhas) que eram SEM_MATCH e na real já tinham sido pagas.
+  if(r.statusAtivacao==='SEM_MATCH') return 'Não verificado';
   return 'Não';
 }
 
@@ -507,7 +512,7 @@ var vdRows = [];
 var vdColumnFilters = {};
 var vdSort = { key:'empresa', dir:'asc' };
 var vdOpenPopover = null;
-var VD_STATUS_PILL = { 'Ativado':'pl-ok', 'Andamento':'pl-warn', 'Não':'pl-muted', 'CHURN M0':'pl-bad' };
+var VD_STATUS_PILL = { 'Ativado':'pl-ok', 'Andamento':'pl-warn', 'Não':'pl-muted', 'CHURN M0':'pl-bad', 'Não verificado':'pl-info' };
 var VD_COLUMNS = [
   { key:'empresa', label:'Empresa', cls:'plempresa' },
   { key:'closer', label:'Closer', cls:'plname' },
