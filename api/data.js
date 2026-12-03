@@ -719,12 +719,21 @@ function isChurnM0(empresa) {
 // ../../context (feedback_crm_ca_matching_e_entrada). Corrigir a causa raiz no snapshot do n8n
 // quando o MCP n8n-v4-mcp voltar a autenticar; por ora, override manual evita subcontar
 // Ativados/Caixa desses 3 closers em novembro.
+// 2026-12-03: Bellara e Ej Cestas — aqui, diferente do caso acima, o CRM↔Conta Azul ACHA o
+// lançamento e ele mesmo diz EM_ABERTO/ATRASADO (confirmado de novo nessa data, não é SEM_MATCH).
+// Rodrigo confirmou recebimento direto com o closer/financeiro mesmo assim: Bellara recebeu
+// R$8.000 (PARCIAL — contrato total é R$17.137,20, por isso o valor do override aqui é menor que
+// o total, de propósito, não é erro de digitação) e Ej Cestas recebeu o valor cheio (R$12.364).
+// Mensagem enviada ao financeiro pra reconciliar o lançamento que falta no Conta Azul; enquanto
+// não aparecer lá, manter esse override.
 const ATIVACAO_MANUAL_OVERRIDES = [
   { nome: 'Leoni Alimentos', valor: 39340 },
   { nome: 'Caprese Pizza & Pasta', valor: 12364 },
   { nome: 'HM7 Corretora', valor: 15174 },
   { nome: 'IBOR transporte', valor: 38392.37 },
   { nome: 'Café Montanhas do Barão', valor: 15174 },
+  { nome: 'Bellara', valor: 8000 },
+  { nome: 'Ej Cestas', valor: 12364 },
 ];
 function manualAtivacaoOverride(empresa) {
   const queryTokens = normNameTokens(empresa);
